@@ -1,9 +1,9 @@
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { isYoutubeUrl } from './youtube-url.mjs';
 
 const PORT = 3000;
@@ -21,31 +21,34 @@ createServer(async (req, res) => {
     '--no-playlist', '-x', '--audio-format', 'mp3', '--audio-quality', '0',
     // "Artist - Track" when YouTube has music metadata, otherwise the video title
     '-o', join(dir, '%(artist&{} - |)s%(track,title)s.%(ext)s'),
-    '--print', 'after_move:filepath',
     '--', link, // "--" so a crafted link can never be read as an option
-  ]);
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
   // One cleanup point for every path: done, error or client gone.
   res.on('close', () => {
     ytdlp.kill();
     rm(dir, { recursive: true, force: true });
   });
 
-  let out = '', err = '';
-  ytdlp.stdout.on('data', (d) => (out += d));
+  let err = '';
   ytdlp.stderr.on('data', (d) => (err += d));
   ytdlp.on('error', (e) => send(res, 500, `yt-dlp konnte nicht gestartet werden: ${e.message}`));
   ytdlp.on('close', async (code) => {
     if (res.headersSent || res.destroyed) return;
-    const file = out.trim().split(/\r?\n/).pop();
-    if (code !== 0 || !file) return send(res, 500, err.trim().split(/\r?\n/).pop() || 'Download fehlgeschlagen.');
+    try {
+      // Read the name from disk: yt-dlp's stdout uses the console codepage on Windows and mangles ’, ä, …
+      const name = (await readdir(dir)).find((f) => f.endsWith('.mp3'));
+      if (code !== 0 || !name) return send(res, 500, err.trim().split(/\r?\n/).pop() || 'Download fehlgeschlagen.');
 
-    const name = basename(file);
-    res.writeHead(200, {
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': (await stat(file)).size,
-      'Content-Disposition': `attachment; filename="download.mp3"; filename*=UTF-8''${encodeURIComponent(name)}`,
-    });
-    createReadStream(file).pipe(res);
+      const file = join(dir, name);
+      res.writeHead(200, {
+        'Content-Type': 'audio/mpeg',
+        'Content-Length': (await stat(file)).size,
+        'Content-Disposition': `attachment; filename="download.mp3"; filename*=UTF-8''${encodeURIComponent(name).replaceAll("'", '%27')}`,
+      });
+      createReadStream(file).pipe(res);
+    } catch (e) {
+      send(res, 500, `Datei konnte nicht gelesen werden: ${e.message}`);
+    }
   });
 }).listen(PORT, '127.0.0.1', () => console.log(`API läuft auf http://127.0.0.1:${PORT}`));
 
