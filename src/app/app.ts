@@ -1,5 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 
+const PARALLEL = 3; // more makes YouTube throttle and keeps the PC busy with ffmpeg
+
 type Job = {
   id: number;
   url: string;
@@ -19,7 +21,7 @@ export class App {
     () => this.jobs().filter((j) => j.status === 'done').length,
   );
   private nextId = 0;
-  private running = false;
+  private active = 0;
 
   protected add(input: HTMLTextAreaElement) {
     const queued = new Set(this.jobs().map((j) => j.url));
@@ -55,13 +57,17 @@ export class App {
       .forEach((j) => this.remove(j));
   }
 
-  // One job at a time, until nothing is waiting.
-  private async run() {
-    if (this.running) return;
-    this.running = true;
+  // Up to PARALLEL jobs at once; each finished job pulls the next waiting one.
+  private run() {
     let job: Job | undefined;
-    while ((job = this.jobs().find((j) => j.status === 'waiting'))) await this.process(job);
-    this.running = false;
+    while (this.active < PARALLEL && (job = this.jobs().find((j) => j.status === 'waiting'))) {
+      this.active++;
+      // process() marks the job 'loading' synchronously, so find() won't pick it twice
+      this.process(job).finally(() => {
+        this.active--;
+        this.run();
+      });
+    }
   }
 
   private async process(job: Job) {

@@ -35,8 +35,13 @@ try {
   Install-IfMissing ffmpeg 'Gyan.FFmpeg.Essentials'
 
   # YouTube ändert sich oft, ein altes yt-dlp ist der häufigste Grund für kaputte Downloads.
-  Write-Host 'Suche Updates für yt-dlp …'
-  winget upgrade -e --id yt-dlp.yt-dlp --silent --accept-package-agreements --accept-source-agreements | Out-Null
+  # winget braucht dafür oft 10 s und mehr, darum höchstens einmal am Tag.
+  $stamp = '.update-check'
+  if (-not (Test-Path $stamp) -or (Get-Item $stamp).LastWriteTime -lt (Get-Date).AddDays(-1)) {
+    Write-Host 'Suche Updates für yt-dlp …'
+    winget upgrade -e --id yt-dlp.yt-dlp --silent --accept-package-agreements --accept-source-agreements | Out-Null
+    Set-Content $stamp (Get-Date -Format o)
+  }
 
   if (-not (Test-Path node_modules)) {
     Write-Host 'Installiere Pakete … (nur beim ersten Mal)' -ForegroundColor Yellow
@@ -44,10 +49,16 @@ try {
     if ($LASTEXITCODE) { throw 'npm install ist fehlgeschlagen.' }
   }
 
-  Write-Host 'Baue die App …'
-  $env:NG_CLI_ANALYTICS = 'false'
-  npm run build | Out-Null
-  if ($LASTEXITCODE) { throw 'Die App konnte nicht gebaut werden.' }
+  # Nur neu bauen, wenn sich seit dem letzten Build etwas geändert hat (spart ~10–20 s).
+  $built = Get-Item 'dist/youtube-converter/browser/index.html' -ErrorAction SilentlyContinue
+  $inputs = @(Get-ChildItem src, public -Recurse -File) + @(Get-Item angular.json, package.json, package-lock.json, tsconfig*.json, .postcssrc.json)
+  $newest = ($inputs | Measure-Object LastWriteTime -Maximum).Maximum
+  if (-not $built -or $built.LastWriteTime -lt $newest) {
+    Write-Host 'Baue die App …'
+    $env:NG_CLI_ANALYTICS = 'false'
+    npm run build | Out-Null
+    if ($LASTEXITCODE) { throw 'Die App konnte nicht gebaut werden.' }
+  }
 
   $server = Start-Process node -ArgumentList 'server/index.mjs' -NoNewWindow -PassThru
   while (-not (Test-AppRunning)) {

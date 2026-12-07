@@ -4,7 +4,7 @@
 
 **Links reinwerfen, zurücklehnen, MP3s bekommen.**
 
-Eine schlanke Angular-App mit Warteschlange: beliebig viele YouTube-Links einfügen, sie werden nacheinander konvertiert und automatisch heruntergeladen.
+Eine schlanke Angular-App mit Warteschlange: beliebig viele YouTube-Links einfügen, bis zu 3 gleichzeitig werden konvertiert und automatisch heruntergeladen.
 
 ![Angular](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38BDF8?logo=tailwindcss&logoColor=white)
@@ -105,7 +105,7 @@ Der Angular-Dev-Server leitet `/api` per Proxy (`proxy.conf.json`) an den Node-S
 
 ```bash
 npm run test:api              # Link-Prüfung im Backend
-npm test -- --watch=false     # Angular-Tests (u. a. Warteschlange läuft strikt nacheinander)
+npm test -- --watch=false     # Angular-Tests (u. a. Warteschlange: max. 3 gleichzeitig)
 ```
 
 ## 🛠️ Troubleshooting
