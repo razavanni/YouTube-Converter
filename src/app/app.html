@@ -1,20 +1,157 @@
-<main>
-  <h1>YouTube → MP3</h1>
-  <form (submit)="$event.preventDefault(); download(link.value)">
-    <label for="link">YouTube-Link</label>
-    <input
-      #link
-      id="link"
-      type="url"
-      required
-      placeholder="https://www.youtube.com/watch?v=…"
-      [disabled]="loading()"
-    />
-    <button type="submit" [disabled]="loading()">
-      {{ loading() ? 'Wird konvertiert…' : 'Als MP3 herunterladen' }}
-    </button>
-  </form>
-  @if (error()) {
-    <p role="alert">{{ error() }}</p>
-  }
-</main>
+<div
+  class="min-h-screen bg-zinc-950 bg-[radial-gradient(ellipse_at_top,rgba(239,68,68,0.18),transparent_60%)] text-zinc-100 antialiased"
+>
+  <main class="mx-auto max-w-2xl px-4 py-16">
+    <header class="mb-10 text-center">
+      <div
+        class="mx-auto mb-5 flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-red-500 to-red-700 shadow-lg shadow-red-600/30"
+      >
+        <svg viewBox="0 0 24 24" class="size-8 fill-white" aria-hidden="true">
+          <path d="M8 5.5v13l11-6.5z" />
+        </svg>
+      </div>
+      <h1 class="text-4xl font-bold tracking-tight">YouTube → MP3</h1>
+      <p class="mt-3 text-zinc-400">
+        Links einfügen. Sie werden nacheinander konvertiert und automatisch heruntergeladen.
+      </p>
+    </header>
+
+    <form
+      class="rounded-2xl border border-white/10 bg-white/5 p-4 shadow-xl backdrop-blur"
+      (submit)="$event.preventDefault(); add(links)"
+    >
+      <label for="links" class="mb-2 block text-sm font-medium text-zinc-300">YouTube-Links</label>
+      <textarea
+        #links
+        id="links"
+        rows="4"
+        required
+        placeholder="Ein Link pro Zeile …"
+        (keydown.control.enter)="add(links)"
+        class="w-full resize-y rounded-xl border border-white/10 bg-zinc-900/80 p-3 font-mono text-sm placeholder:text-zinc-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/40 focus:outline-none"
+      ></textarea>
+      <div class="mt-3 flex items-center justify-between gap-3">
+        <span class="text-xs text-zinc-500">Strg + Enter zum Hinzufügen</span>
+        <button
+          type="submit"
+          class="rounded-xl bg-red-600 px-5 py-2.5 font-semibold shadow-lg shadow-red-600/20 transition hover:bg-red-500 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:outline-none active:scale-[0.98]"
+        >
+          Zur Warteschlange
+        </button>
+      </div>
+    </form>
+
+    @if (jobs().length) {
+      <section class="mt-10">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-sm font-semibold tracking-wider text-zinc-400 uppercase">
+            Warteschlange · {{ doneCount() }}/{{ jobs().length }} fertig
+          </h2>
+          @if (doneCount()) {
+            <button
+              type="button"
+              (click)="clearDone()"
+              class="text-sm text-zinc-400 transition hover:text-white"
+            >
+              Fertige entfernen
+            </button>
+          }
+        </div>
+
+        <ul class="space-y-2" aria-live="polite">
+          @for (job of jobs(); track job.id) {
+            <li
+              class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 transition"
+              [class.border-red-500/40]="job.status === 'loading'"
+            >
+              <span class="flex size-8 shrink-0 items-center justify-center" aria-hidden="true">
+                @switch (job.status) {
+                  @case ('waiting') {
+                    <span class="size-2.5 rounded-full bg-zinc-600"></span>
+                  }
+                  @case ('loading') {
+                    <span
+                      class="size-5 animate-spin rounded-full border-2 border-red-500 border-t-transparent"
+                    ></span>
+                  }
+                  @case ('done') {
+                    <span
+                      class="flex size-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"
+                    >
+                      <svg viewBox="0 0 24 24" class="size-4 fill-none stroke-current stroke-3">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                    </span>
+                  }
+                  @case ('error') {
+                    <span
+                      class="flex size-7 items-center justify-center rounded-full bg-red-500/15 font-bold text-red-400"
+                      >!</span
+                    >
+                  }
+                }
+              </span>
+
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium" [title]="job.name ?? job.url">
+                  {{ job.name ?? job.url }}
+                </p>
+                <p
+                  class="truncate text-xs"
+                  [class.text-red-400]="job.status === 'error'"
+                  [class.text-zinc-500]="job.status !== 'error'"
+                  [title]="job.error ?? ''"
+                >
+                  @switch (job.status) {
+                    @case ('waiting') { Wartet }
+                    @case ('loading') { Wird konvertiert … }
+                    @case ('done') { Fertig }
+                    @case ('error') { {{ job.error }} }
+                  }
+                </p>
+              </div>
+
+              @if (job.status === 'done') {
+                <button
+                  type="button"
+                  (click)="save(job)"
+                  class="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium transition hover:bg-white/20"
+                >
+                  <svg viewBox="0 0 24 24" class="size-4 fill-none stroke-current stroke-2" aria-hidden="true">
+                    <path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" />
+                  </svg>
+                  Download
+                </button>
+              }
+              @if (job.status === 'error') {
+                <button
+                  type="button"
+                  (click)="retry(job)"
+                  class="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium transition hover:bg-white/20"
+                >
+                  Erneut
+                </button>
+              }
+              @if (job.status !== 'loading') {
+                <button
+                  type="button"
+                  (click)="remove(job)"
+                  [attr.aria-label]="'Entfernen: ' + (job.name ?? job.url)"
+                  class="rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/10 hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" class="size-4 fill-none stroke-current stroke-2" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <footer class="mt-16 text-center text-xs text-zinc-600">
+      Nur für Inhalte nutzen, an denen du die Rechte hast.
+    </footer>
+  </main>
+</div>
