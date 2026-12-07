@@ -15,7 +15,9 @@ type Job = {
 })
 export class App {
   protected readonly jobs = signal<Job[]>([]);
-  protected readonly doneCount = computed(() => this.jobs().filter((j) => j.status === 'done').length);
+  protected readonly doneCount = computed(
+    () => this.jobs().filter((j) => j.status === 'done').length,
+  );
   private nextId = 0;
   private running = false;
 
@@ -48,7 +50,9 @@ export class App {
   }
 
   protected clearDone() {
-    this.jobs().filter((j) => j.status === 'done').forEach((j) => this.remove(j));
+    this.jobs()
+      .filter((j) => j.status === 'done')
+      .forEach((j) => this.remove(j));
   }
 
   // One job at a time, until nothing is waiting.
@@ -66,7 +70,9 @@ export class App {
       const res = await fetch(`/api/download?url=${encodeURIComponent(job.url)}`);
       if (!res.ok) throw new Error(await res.text());
 
-      const encoded = res.headers.get('Content-Disposition')?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+      const encoded = res.headers
+        .get('Content-Disposition')
+        ?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
       const done = {
         status: 'done' as const,
         name: encoded ? decodeURIComponent(encoded) : 'download.mp3',
