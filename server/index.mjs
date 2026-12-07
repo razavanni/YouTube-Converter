@@ -3,14 +3,25 @@ import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isYoutubeUrl } from './youtube-url.mjs';
 
 const PORT = 3000;
+const WEB = fileURLToPath(new URL('../dist/youtube-converter/browser/', import.meta.url));
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+};
 
 createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
-  if (pathname !== '/api/download') return send(res, 404, 'Not found');
+  if (pathname !== '/api/download') return serveApp(res, pathname);
 
   const link = searchParams.get('url') ?? '';
   if (!isYoutubeUrl(link)) return send(res, 400, 'Bitte einen gültigen YouTube-Link angeben.');
@@ -50,7 +61,21 @@ createServer(async (req, res) => {
       send(res, 500, `Datei konnte nicht gelesen werden: ${e.message}`);
     }
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`API läuft auf http://127.0.0.1:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`App läuft auf http://127.0.0.1:${PORT}`));
+
+// Serves the built Angular app (npm run build), so one process is enough.
+async function serveApp(res, pathname) {
+  try {
+    const file = resolve(WEB, '.' + decodeURIComponent(pathname));
+    if (file !== resolve(WEB) && !file.startsWith(resolve(WEB) + sep)) return send(res, 403, 'Forbidden'); // no ../ out of the app folder
+    const target = (await stat(file).catch(() => null))?.isFile() ? file : join(WEB, 'index.html');
+    const { size } = await stat(target);
+    res.writeHead(200, { 'Content-Type': TYPES[extname(target)] ?? 'application/octet-stream', 'Content-Length': size });
+    createReadStream(target).pipe(res);
+  } catch {
+    send(res, 404, 'App nicht gefunden. Zuerst "npm run build" ausführen.');
+  }
+}
 
 function send(res, status, text) {
   if (res.headersSent) return;
