@@ -19,7 +19,8 @@ createServer(async (req, res) => {
   const ytdlp = spawn('yt-dlp', [
     '--js-runtimes', 'node', // YouTube needs a JS runtime; Node is already here
     '--no-playlist', '-x', '--audio-format', 'mp3', '--audio-quality', '0',
-    '-o', join(dir, '%(title)s.%(ext)s'),
+    // "Artist - Track" when YouTube has music metadata, otherwise the video title
+    '-o', join(dir, '%(artist&{} - |)s%(track,title)s.%(ext)s'),
     '--print', 'after_move:filepath',
     '--', link, // "--" so a crafted link can never be read as an option
   ]);
