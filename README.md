@@ -27,7 +27,17 @@ Eine schlanke Angular-App mit Warteschlange: beliebig viele YouTube-Links einfü
 - 🎧 **Beste Qualität:** yt-dlp holt die beste Audiospur, ffmpeg macht daraus eine MP3.
 - 🔒 **Lokal & sicher:** die API läuft nur auf `127.0.0.1` und akzeptiert ausschließlich YouTube-Links.
 
-## 🚀 Schnellstart
+## 🖱️ Ohne Programmierkenntnisse: ein Doppelklick
+
+1. Den ganzen Ordner auf den PC kopieren (oder auf GitHub **Code → Download ZIP** und entpacken).
+2. **`YouTube-MP3 starten.bat`** doppelklicken.
+3. Warten, bis sich der Browser öffnet. Fertig.
+
+Beim ersten Start installiert das Skript automatisch alles, was fehlt (Node.js, yt-dlp, ffmpeg), und hält yt-dlp danach bei jedem Start aktuell. Das schwarze Fenster offen lassen, solange die App benutzt wird. Zum Beenden einfach schließen.
+
+> Windows fragt beim Installieren evtl. nach Erlaubnis: mit **Ja** bestätigen. Falls Windows SmartScreen warnt: **Weitere Informationen → Trotzdem ausführen**.
+
+## 🚀 Schnellstart für Entwickler
 
 ### 1. Voraussetzungen
 
@@ -86,7 +96,9 @@ Der Angular-Dev-Server leitet `/api` per Proxy (`proxy.conf.json`) an den Node-S
 ├── src/app/
 │   ├── app.ts                 # Warteschlange & Download-Logik
 │   └── app.html               # UI (Tailwind)
-└── proxy.conf.json            # /api → 127.0.0.1:3000
+├── scripts/start.ps1          # Doppelklick-Start: installieren, bauen, starten, Browser öffnen
+├── YouTube-MP3 starten.bat    # ruft scripts/start.ps1 auf
+└── proxy.conf.json            # /api → 127.0.0.1:3000 (nur für npm start)
 ```
 
 ## 🧪 Tests
