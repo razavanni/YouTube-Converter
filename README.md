@@ -19,6 +19,7 @@ Eine schlanke Angular-App mit Warteschlange: beliebig viele YouTube-Links einfü
 
 ## ✨ Features
 
+- 🎬 **Eigene Videos:** über **Videos wählen** oder per Drag & Drop Videos vom PC hinzufügen, ffmpeg zieht die Tonspur als MP3 heraus.
 - 📋 **Warteschlange:** mehrere Links auf einmal einfügen (einer pro Zeile oder mit Leerzeichen getrennt). Doppelte werden ignoriert.
 - ⏭️ **Nacheinander:** immer nur ein Download gleichzeitig, der Rest wartet brav.
 - ⬇️ **Auto-Download:** jede fertige MP3 wird sofort gespeichert. Der **Download-Button** bleibt, falls du sie nochmal brauchst.

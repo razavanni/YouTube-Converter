@@ -4,7 +4,8 @@ const PARALLEL = 3; // more makes YouTube throttle and keeps the PC busy with ff
 
 type Job = {
   id: number;
-  url: string;
+  url: string; // YouTube link, or for a local video a key that spots duplicates
+  upload?: File; // local video whose sound is extracted on the server
   status: 'waiting' | 'loading' | 'done' | 'error';
   name?: string;
   file?: string; // blob URL, kept so the download button works later
@@ -17,6 +18,7 @@ type Job = {
 })
 export class App {
   protected readonly jobs = signal<Job[]>([]);
+  protected readonly dragging = signal(false);
   protected readonly doneCount = computed(
     () => this.jobs().filter((j) => j.status === 'done').length,
   );
@@ -31,6 +33,26 @@ export class App {
       ...urls.map((url) => ({ id: this.nextId++, url, status: 'waiting' as const })),
     ]);
     input.value = '';
+    this.run();
+  }
+
+  protected addFiles(files: FileList | null | undefined) {
+    const queued = new Set(this.jobs().map((j) => j.url));
+    const fresh = [...(files ?? [])].filter(
+      (f) =>
+        /^(video|audio)\//.test(f.type) || /\.(mp4|mov|m4v|mkv|webm|avi|3gp|wmv)$/i.test(f.name),
+    );
+    const jobs = fresh
+      .map((f) => ({ f, key: `file:${f.name}:${f.size}:${f.lastModified}` }))
+      .filter(({ key }) => !queued.has(key) && queued.add(key))
+      .map(({ f, key }) => ({
+        id: this.nextId++,
+        url: key,
+        upload: f,
+        name: f.name,
+        status: 'waiting' as const,
+      }));
+    this.jobs.update((all) => [...all, ...jobs]);
     this.run();
   }
 
@@ -73,7 +95,13 @@ export class App {
   private async process(job: Job) {
     this.patch(job.id, { status: 'loading' });
     try {
-      const res = await fetch(`/api/download?url=${encodeURIComponent(job.url)}`);
+      const res = job.upload
+        ? await fetch('/api/convert', {
+            method: 'POST',
+            body: job.upload,
+            headers: { 'X-Filename': encodeURIComponent(job.upload.name) },
+          })
+        : await fetch(`/api/download?url=${encodeURIComponent(job.url)}`);
       if (!res.ok) throw new Error(await res.text());
 
       const encoded = res.headers
